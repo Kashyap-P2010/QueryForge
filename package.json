@@ -7,5 +7,10 @@
   "scripts": {
     "test": "node --test tests/test_queries.js"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "keywords": [
+    "sql",
+    "query-builder"
+  ],
+  "author": "Kashyap <pappukashyap2010@gmail.com>"
 }
