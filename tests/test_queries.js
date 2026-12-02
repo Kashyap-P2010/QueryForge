@@ -39,3 +39,19 @@ test("whereIn array bindings", () => {
   assert.equal(res.sql, "SELECT name FROM products WHERE category_id IN (?, ?, ?)");
   assert.deepEqual(res.params, [10, 20, 30]);
 });
+
+
+test("orderBy with direction", () => {
+  const q = query("users").select("id").orderBy("created_at", "DESC");
+  const res = q.toSQL();
+  assert.equal(res.sql, "SELECT id FROM users ORDER BY created_at DESC");
+  assert.deepEqual(res.params, []);
+  assert.throws(() => query("users").orderBy("id", "UP"), /Invalid ORDER BY/);
+});
+
+test("pagination limit and offset", () => {
+  const q = query("items").select("id").limit(10).offset(20);
+  const res = q.toSQL();
+  assert.equal(res.sql, "SELECT id FROM items LIMIT ? OFFSET ?");
+  assert.deepEqual(res.params, [10, 20]);
+});
