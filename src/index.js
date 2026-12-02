@@ -15,6 +15,9 @@ export class QueryBuilder {
     this._alias = alias;
     this._fields = [];
     this._wheres = [];
+    this._orders = [];
+    this._limit = null;
+    this._offset = null;
   }
 
   // todo add join relations support inner left right
@@ -69,6 +72,25 @@ export class QueryBuilder {
   }
 
 
+  orderBy(column, direction = "ASC") {
+    const dir = String(direction).toUpperCase();
+    if (!["ASC", "DESC"].includes(dir)) {
+      throw new Error(`[QueryForge] Invalid ORDER BY direction: '${direction}'`);
+    }
+    this._orders.push({ column, direction: dir });
+    return this;
+  }
+
+  limit(count) {
+    this._limit = count;
+    return this;
+  }
+  offset(count) {
+    this._offset = count;
+    return this;
+  }
+
+
   toSQL() {
     if (!this._table) {
       throw new Error("[QueryForge] Query target table must be specified before compilation");
@@ -99,6 +121,18 @@ export class QueryBuilder {
         }
       });
       sql += " WHERE " + whereStr;
+    }
+
+    if (this._orders.length > 0) {
+      sql += " ORDER BY " + this._orders.map(o => `${esc(o.column)} ${o.direction}`).join(", ");
+    }
+
+    if (this._limit !== null) {
+      sql += ` LIMIT ${nextParam(this._limit)}`;
+    }
+
+    if (this._offset !== null) {
+      sql += ` OFFSET ${nextParam(this._offset)}`;
     }
 
     return { sql, params };
