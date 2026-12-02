@@ -8,6 +8,9 @@ I wanted something clean and simple that just builds SQL strings and collects pa
 
 - Chainable query construction with `.select()`, `.from()`, and `.where()`
 - Parameterized query generation to prevent SQL injection
+- Compound predicates (`.andWhere()`, `.orWhere()`, `.whereIn()`)
+- Sorting & pagination (`.orderBy()`, `.limit()`, `.offset()`)
+- Table joins (`.join()`, `.leftJoin()`, `.rightJoin()`)
 
 ## Quick Start
 

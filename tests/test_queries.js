@@ -55,3 +55,23 @@ test("pagination limit and offset", () => {
   assert.equal(res.sql, "SELECT id FROM items LIMIT ? OFFSET ?");
   assert.deepEqual(res.params, [10, 20]);
 });
+
+
+test("distinct select projection", () => {
+  const q = query("orders").select("user_id").distinct();
+  const res = q.toSQL();
+  assert.equal(res.sql, "SELECT DISTINCT user_id FROM orders");
+  assert.deepEqual(res.params, []);
+});
+
+
+test("inner join clause", () => {
+  const q = query("users")
+    .select("users.name", "orders.total")
+    .join("orders", "users.id", "=", "orders.user_id");
+
+  const res = q.toSQL();
+  assert.equal(res.sql, "SELECT users.name, orders.total FROM users INNER JOIN orders ON users.id = orders.user_id");
+  assert.deepEqual(res.params, []);
+  assert.match(res.sql, /INNER JOIN orders ON/);
+});
