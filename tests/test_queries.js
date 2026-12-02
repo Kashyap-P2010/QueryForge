@@ -63,3 +63,15 @@ test("distinct select projection", () => {
   assert.equal(res.sql, "SELECT DISTINCT user_id FROM orders");
   assert.deepEqual(res.params, []);
 });
+
+
+test("inner join clause", () => {
+  const q = query("users")
+    .select("users.name", "orders.total")
+    .join("orders", "users.id", "=", "orders.user_id");
+
+  const res = q.toSQL();
+  assert.equal(res.sql, "SELECT users.name, orders.total FROM users INNER JOIN orders ON users.id = orders.user_id");
+  assert.deepEqual(res.params, []);
+  assert.match(res.sql, /INNER JOIN orders ON/);
+});
