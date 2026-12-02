@@ -19,9 +19,10 @@ export class QueryBuilder {
     this._limit = null;
     this._offset = null;
     this._distinct = false;
+    this._joins = [];
   }
 
-  // todo add join relations support inner left right
+  // todo integrate multi-dialect emission engine
 
   select(...cols) {
     if (cols.length === 1 && Array.isArray(cols[0])) {
@@ -79,6 +80,28 @@ export class QueryBuilder {
   }
 
 
+  join(table, first, op, second) {
+    return this.innerJoin(table, first, op, second);
+  }
+  innerJoin(table, first, op, second) {
+    const normOp = validateOp(op);
+    this._joins.push({ type: "INNER JOIN", table, first, op: normOp, second });
+    return this;
+  }
+
+  leftJoin(table, first, op, second) {
+    const normOp = validateOp(op);
+    this._joins.push({ type: "LEFT JOIN", table, first, op: normOp, second });
+    return this;
+  }
+
+  rightJoin(table, first, op, second) {
+    const normOp = validateOp(op);
+    this._joins.push({ type: "RIGHT JOIN", table, first, op: normOp, second });
+    return this;
+  }
+
+
   orderBy(column, direction = "ASC") {
     const dir = String(direction).toUpperCase();
     if (!["ASC", "DESC"].includes(dir)) {
@@ -88,6 +111,7 @@ export class QueryBuilder {
     return this;
   }
 
+  // fixme handle numeric zero properly when checking falsy bounds
   limit(count) {
     this._limit = count;
     return this;
@@ -115,6 +139,13 @@ export class QueryBuilder {
       tblStr += ` AS ${esc(this._alias)}`;
     }
     let sql = `SELECT ${this._distinct ? "DISTINCT " : ""}${cols} FROM ${tblStr}`;
+
+    if (this._joins.length > 0) {
+      this._joins.forEach(j => {
+        let jTable = esc(j.table);
+        sql += ` ${j.type} ${jTable} ON ${esc(j.first)} ${j.op} ${esc(j.second)}`;
+      });
+    }
 
     if (this._wheres.length > 0) {
       let whereStr = "";
