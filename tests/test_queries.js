@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { query } from "../src/index.js";
+import { query, db } from "../src/index.js";
 
 
 test("basic select query with parameters", () => {
@@ -15,4 +15,43 @@ test("select all default", () => {
   const res = q.toSQL();
   assert.equal(res.sql, "SELECT * FROM posts");
   assert.deepEqual(res.params, []);
+});
+
+
+test("compound where with andWhere and orWhere", () => {
+  const q = db.select("id", "title")
+    .from("posts")
+    .where("published", "=", 1)
+    .orWhere("author_id", "=", 42);
+
+  const res = q.toSQL();
+  assert.equal(res.sql, "SELECT id, title FROM posts WHERE published = ? OR author_id = ?");
+  assert.deepEqual(res.params, [1, 42]);
+  assert.ok(res.sql.includes(" OR "));
+});
+
+test("whereIn array bindings", () => {
+  const q = db.select("name")
+    .from("products")
+    .whereIn("category_id", [10, 20, 30]);
+
+  const res = q.toSQL();
+  assert.equal(res.sql, "SELECT name FROM products WHERE category_id IN (?, ?, ?)");
+  assert.deepEqual(res.params, [10, 20, 30]);
+});
+
+
+test("orderBy with direction", () => {
+  const q = query("users").select("id").orderBy("created_at", "DESC");
+  const res = q.toSQL();
+  assert.equal(res.sql, "SELECT id FROM users ORDER BY created_at DESC");
+  assert.deepEqual(res.params, []);
+  assert.throws(() => query("users").orderBy("id", "UP"), /Invalid ORDER BY/);
+});
+
+test("pagination limit and offset", () => {
+  const q = query("items").select("id").limit(10).offset(20);
+  const res = q.toSQL();
+  assert.equal(res.sql, "SELECT id FROM items LIMIT ? OFFSET ?");
+  assert.deepEqual(res.params, [10, 20]);
 });

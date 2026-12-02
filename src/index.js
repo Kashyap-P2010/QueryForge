@@ -15,6 +15,9 @@ export class QueryBuilder {
     this._alias = alias;
     this._fields = [];
     this._wheres = [];
+    this._orders = [];
+    this._limit = null;
+    this._offset = null;
   }
 
   // todo add join relations support inner left right
@@ -53,6 +56,40 @@ export class QueryBuilder {
     return this;
   }
 
+  orWhere(column, op, value) {
+    if (value === undefined) {
+      value = op;
+      op = "=";
+    }
+    const normOp = validateOp(op);
+    this._wheres.push({ type: "basic", column, op: normOp, value, bool: "OR" });
+    return this;
+  }
+
+  whereIn(column, values) {
+    this._wheres.push({ type: "in", column, values, bool: "AND" });
+    return this;
+  }
+
+
+  orderBy(column, direction = "ASC") {
+    const dir = String(direction).toUpperCase();
+    if (!["ASC", "DESC"].includes(dir)) {
+      throw new Error(`[QueryForge] Invalid ORDER BY direction: '${direction}'`);
+    }
+    this._orders.push({ column, direction: dir });
+    return this;
+  }
+
+  limit(count) {
+    this._limit = count;
+    return this;
+  }
+  offset(count) {
+    this._offset = count;
+    return this;
+  }
+
 
   toSQL() {
     if (!this._table) {
@@ -73,8 +110,29 @@ export class QueryBuilder {
     let sql = `SELECT ${cols} FROM ${tblStr}`;
 
     if (this._wheres.length > 0) {
-      const w = this._wheres[0];
-      sql += ` WHERE ${esc(w.column)} ${w.op} ${nextParam(w.value)}`;
+      let whereStr = "";
+      this._wheres.forEach((w, idx) => {
+        const prefix = idx === 0 ? "" : ` ${w.bool} `;
+        if (w.type === "in") {
+          const placeholders = w.values.map(val => nextParam(val)).join(", ");
+          whereStr += `${prefix}${esc(w.column)} IN (${placeholders})`;
+        } else {
+          whereStr += `${prefix}${esc(w.column)} ${w.op} ${nextParam(w.value)}`;
+        }
+      });
+      sql += " WHERE " + whereStr;
+    }
+
+    if (this._orders.length > 0) {
+      sql += " ORDER BY " + this._orders.map(o => `${esc(o.column)} ${o.direction}`).join(", ");
+    }
+
+    if (this._limit !== null) {
+      sql += ` LIMIT ${nextParam(this._limit)}`;
+    }
+
+    if (this._offset !== null) {
+      sql += ` OFFSET ${nextParam(this._offset)}`;
     }
 
     return { sql, params };
