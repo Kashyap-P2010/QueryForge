@@ -1,3 +1,6 @@
+import { dialects } from "./dialects.js";
+
+
 const VALID_OPS = new Set(["=", "!=", "<>", "<", "<=", ">", ">=", "LIKE", "ILIKE", "IS", "IS NOT"]);
 
 function validateOp(op) {
@@ -26,7 +29,7 @@ export class QueryBuilder {
     this._allowUnconstrained = false;
   }
 
-  // todo integrate multi-dialect emission engine
+  // fixme support nested subqueries inside whereIn predicates
 
   select(...cols) {
     if (cols.length === 1 && Array.isArray(cols[0])) {
@@ -162,7 +165,7 @@ export class QueryBuilder {
   }
 
 
-  _compileWhere(esc, nextParam, params) {
+  _compileWhere(esc, nextParam, params, dialectName = "sqlite") {
     if (this._wheres.length === 0) return "";
     let whereStr = "";
     this._wheres.forEach((w, idx) => {
@@ -182,16 +185,26 @@ export class QueryBuilder {
   }
 
 
-  toSQL() {
+  toSQL(dialectName = "sqlite") {
     if (!this._table) {
       throw new Error("[QueryForge] Query target table must be specified before compilation");
     }
+    const d = (typeof dialects !== "undefined" && dialects[dialectName.toLowerCase()]) 
+      ? dialects[dialectName.toLowerCase()] 
+      : { escapeIdentifier: (s) => s, formatPlaceholder: () => "?" };
+
     const params = [];
+    let paramIndex = 1;
+
     const nextParam = (val) => {
       params.push(val);
+      if (typeof d.formatPlaceholder === "function") {
+        return d.formatPlaceholder(paramIndex++);
+      }
       return "?";
     };
-    const esc = (id) => id;
+
+    const esc = (id) => d.escapeIdentifier(id);
 
     if (this._type === "INSERT" && this._insertData) {
       const keys = Object.keys(this._insertData);
@@ -208,7 +221,7 @@ export class QueryBuilder {
       const keys = Object.keys(this._updateData);
       const setClauses = keys.map(k => `${esc(k)} = ${nextParam(this._updateData[k])}`).join(", ");
       let sql = `UPDATE ${esc(this._table)} SET ${setClauses}`;
-      sql += this._compileWhere(esc, nextParam, params);
+      sql += this._compileWhere(esc, nextParam, params, dialectName);
       return { sql, params };
     }
 
@@ -217,7 +230,7 @@ export class QueryBuilder {
         throw new Error("[QueryForge] UPDATE/DELETE requires a WHERE clause unless .allowAll() is explicitly called");
       }
       let sql = `DELETE FROM ${esc(this._table)}`;
-      sql += this._compileWhere(esc, nextParam, params);
+      sql += this._compileWhere(esc, nextParam, params, dialectName);
       return { sql, params };
     }
 
@@ -235,7 +248,7 @@ export class QueryBuilder {
       });
     }
 
-    sql += this._compileWhere(esc, nextParam, params);
+    sql += this._compileWhere(esc, nextParam, params, dialectName);
 
     if (this._orders.length > 0) {
       sql += " ORDER BY " + this._orders.map(o => `${esc(o.column)} ${o.direction}`).join(", ");

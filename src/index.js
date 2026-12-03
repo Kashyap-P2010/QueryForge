@@ -1,4 +1,5 @@
 import { QueryBuilder } from "./builder.js";
+export { Dialect, dialects } from "./dialects.js";
 export { QueryBuilder };
 
 
