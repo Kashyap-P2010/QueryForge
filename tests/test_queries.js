@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { query, db } from "../src/index.js";
+import { schema } from "../src/schema.js";
 
 
 test("basic select query and operator validation", () => {
@@ -165,4 +166,11 @@ test("nested subquery in whereIn and mysql dialect", () => {
 
   const escapedMy = query("my`table").select("col`name").toSQL("mysql");
   assert.equal(escapedMy.sql, "SELECT `col``name` FROM `my``table`");
+});
+
+
+test("schema table definition base descriptor", () => {
+  const users = schema.table("users");
+  assert.equal(users.name, "users");
+  assert.ok(Array.isArray(users.columns));
 });

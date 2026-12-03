@@ -1,5 +1,6 @@
 import { QueryBuilder } from "./builder.js";
 export { Dialect, dialects } from "./dialects.js";
+export { TableDefinition, schema } from "./schema.js";
 export { QueryBuilder };
 
 
