@@ -184,3 +184,17 @@ test("query builder clone preserves filters and isolates nested clauses", () => 
   const insCopy = ins.clone();
   assert.deepEqual(insCopy.toSQL(), { sql: "INSERT INTO users (name) VALUES (?)", params: ["Alice"] });
 });
+
+
+test("upsert onConflict doUpdate across sqlite/postgres and throws on mysql", () => {
+  const q = query("users")
+    .insert({ id: 1, name: "Alice" })
+    .onConflict("id")
+    .doUpdate({ name: "Alice Updated" });
+
+  const sqRes = q.toSQL("sqlite");
+  assert.equal(sqRes.sql, "INSERT INTO users (id, name) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET name = ?");
+  assert.deepEqual(sqRes.params, [1, "Alice", "Alice Updated"]);
+
+  assert.throws(() => q.toSQL("mysql"), /ON CONFLICT DO UPDATE is not supported/);
+});
