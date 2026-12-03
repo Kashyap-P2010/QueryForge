@@ -31,7 +31,7 @@ export class QueryBuilder {
     this._havings = [];
   }
 
-  // fixme support nested subqueries inside whereIn predicates
+  // todo support postgres on-conflict upsert statements
 
   select(...cols) {
     if (cols.length === 1 && Array.isArray(cols[0])) {
@@ -198,8 +198,14 @@ export class QueryBuilder {
     this._wheres.forEach((w, idx) => {
       const prefix = idx === 0 ? "" : ` ${w.bool} `;
       if (w.type === "in") {
-        const placeholders = w.values.map(val => nextParam(val)).join(", ");
-        whereStr += `${prefix}${esc(w.column)} IN (${placeholders})`;
+        if (w.values && typeof w.values.toSQL === "function") {
+          const subRes = w.values.toSQL(dialectName);
+          params.push(...subRes.params);
+          whereStr += `${prefix}${esc(w.column)} IN (${subRes.sql})`;
+        } else {
+          const placeholders = w.values.map(val => nextParam(val)).join(", ");
+          whereStr += `${prefix}${esc(w.column)} IN (${placeholders})`;
+        }
       } else if (w.type === "null") {
         whereStr += `${prefix}${esc(w.column)} IS ${w.not ? "NOT NULL" : "NULL"}`;
       } else if (w.type === "between") {
@@ -225,6 +231,7 @@ export class QueryBuilder {
   }
 
 
+  // keep parameter bindings ordered left-to-right per dialect placeholder
   toSQL(dialectName = "sqlite") {
     if (!this._table) {
       throw new Error("[QueryForge] Query target table must be specified before compilation");

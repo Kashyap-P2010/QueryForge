@@ -1,5 +1,5 @@
 export class Dialect {
-  constructor(name = "sqlite") {
+  constructor(name) {
     this.name = name;
   }
 
@@ -10,6 +10,7 @@ export class Dialect {
       return id.split(".").map(part => this.escapeIdentifier(part)).join(".");
     }
 
+    if (this.name === "mysql") return `\`${id.replace(/`/g, "``")}\``;
     return id;
   }
 
@@ -18,9 +19,10 @@ export class Dialect {
   }
 }
 
-// todo add mysql backtick and postgres $1 placeholder support
+// todo add postgres $1 placeholder and double quote escaping
 
 
 export const dialects = {
-  sqlite: new Dialect("sqlite")
+  sqlite: new Dialect("sqlite"),
+  mysql: new Dialect("mysql")
 };
