@@ -107,6 +107,15 @@ export class QueryBuilder {
     return this;
   }
 
+  whereLike(column, pattern) {
+    this._wheres.push({ type: "like", column, pattern, bool: "AND", iLike: false });
+    return this;
+  }
+  whereILike(column, pattern) {
+    this._wheres.push({ type: "like", column, pattern, bool: "AND", iLike: true });
+    return this;
+  }
+
 
   join(table, first, op, second) {
     return this.innerJoin(table, first, op, second);
@@ -195,6 +204,16 @@ export class QueryBuilder {
         whereStr += `${prefix}${esc(w.column)} IS ${w.not ? "NOT NULL" : "NULL"}`;
       } else if (w.type === "between") {
         whereStr += `${prefix}${esc(w.column)} BETWEEN ${nextParam(w.min)} AND ${nextParam(w.max)}`;
+      } else if (w.type === "like") {
+        if (w.iLike) {
+          if (dialectName.toLowerCase() === "sqlite") {
+            whereStr += `${prefix}LOWER(${esc(w.column)}) LIKE LOWER(${nextParam(w.pattern)})`;
+          } else {
+            whereStr += `${prefix}${esc(w.column)} ILIKE ${nextParam(w.pattern)}`;
+          }
+        } else {
+          whereStr += `${prefix}${esc(w.column)} LIKE ${nextParam(w.pattern)}`;
+        }
       } else if (w.type === "raw") {
         whereStr += `${prefix}${w.sql}`;
         if (w.params) params.push(...w.params);

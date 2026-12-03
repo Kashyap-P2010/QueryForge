@@ -136,3 +136,16 @@ test("whereRaw expression with bindings", () => {
   assert.equal(res.sql, "SELECT * FROM items WHERE price > ? AND stock > ?");
   assert.deepEqual(res.params, [100, 0]);
 });
+
+
+test("pattern matching with whereLike and whereILike", () => {
+  const q = query("users").whereLike("email", "%@gmail.com");
+  const res = q.toSQL();
+  assert.equal(res.sql, "SELECT * FROM users WHERE email LIKE ?");
+  assert.deepEqual(res.params, ["%@gmail.com"]);
+
+  const iq = query("users").whereILike("email", "%@GMAIL.COM");
+  const ires = iq.toSQL();
+  assert.equal(ires.sql, "SELECT * FROM users WHERE LOWER(email) LIKE LOWER(?)");
+  assert.deepEqual(ires.params, ["%@GMAIL.COM"]);
+});
