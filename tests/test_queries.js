@@ -252,3 +252,11 @@ test("transaction context compilation and runtime validation", () => {
   assert.throws(() => new Dialect("oracle"), /Unsupported dialect/);
   assert.throws(() => schema.table(""), /Table name must be a non-empty string/);
 });
+
+
+test("typescript typings existence assertion", async () => {
+  const fs = await import("fs");
+  const content = await fs.promises.readFile(new URL("../src/index.d.ts", import.meta.url), "utf8");
+  assert.ok(content.includes("export class QueryBuilder"));
+  assert.ok(content.includes("select(cols: string[]): this;"));
+});
