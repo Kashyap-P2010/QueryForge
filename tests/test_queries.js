@@ -75,3 +75,15 @@ test("inner join clause", () => {
   assert.deepEqual(res.params, []);
   assert.match(res.sql, /INNER JOIN orders ON/);
 });
+
+
+test("whereNull and whereBetween", () => {
+  const q = query("users")
+    .whereNull("deleted_at")
+    .whereBetween("age", 18, 65);
+
+  const res = q.toSQL();
+  assert.equal(res.sql, "SELECT * FROM users WHERE deleted_at IS NULL AND age BETWEEN ? AND ?");
+  assert.deepEqual(res.params, [18, 65]);
+  assert.equal(query("users").whereNotNull("email").toSQL().sql, "SELECT * FROM users WHERE email IS NOT NULL");
+});

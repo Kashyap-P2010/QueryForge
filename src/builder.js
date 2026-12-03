@@ -79,6 +79,20 @@ export class QueryBuilder {
     return this;
   }
 
+  whereNull(column) {
+    this._wheres.push({ type: "null", column, bool: "AND", not: false });
+    return this;
+  }
+  whereNotNull(column) {
+    this._wheres.push({ type: "null", column, bool: "AND", not: true });
+    return this;
+  }
+
+  whereBetween(column, min, max) {
+    this._wheres.push({ type: "between", column, min, max, bool: "AND" });
+    return this;
+  }
+
 
   join(table, first, op, second) {
     return this.innerJoin(table, first, op, second);
@@ -154,6 +168,10 @@ export class QueryBuilder {
         if (w.type === "in") {
           const placeholders = w.values.map(val => nextParam(val)).join(", ");
           whereStr += `${prefix}${esc(w.column)} IN (${placeholders})`;
+        } else if (w.type === "null") {
+          whereStr += `${prefix}${esc(w.column)} IS ${w.not ? "NOT NULL" : "NULL"}`;
+        } else if (w.type === "between") {
+          whereStr += `${prefix}${esc(w.column)} BETWEEN ${nextParam(w.min)} AND ${nextParam(w.max)}`;
         } else {
           whereStr += `${prefix}${esc(w.column)} ${w.op} ${nextParam(w.value)}`;
         }
@@ -165,12 +183,14 @@ export class QueryBuilder {
       sql += " ORDER BY " + this._orders.map(o => `${esc(o.column)} ${o.direction}`).join(", ");
     }
 
-    if (this._limit !== null) {
-      sql += ` LIMIT ${nextParam(this._limit)}`;
+    if (this._limit) {
+      const limVal = Number(this._limit);
+      sql += ` LIMIT ${nextParam(limVal)}`;
     }
 
-    if (this._offset !== null) {
-      sql += ` OFFSET ${nextParam(this._offset)}`;
+    if (this._offset) {
+      const offVal = Number(this._offset);
+      sql += ` OFFSET ${nextParam(offVal)}`;
     }
 
     return { sql, params };
