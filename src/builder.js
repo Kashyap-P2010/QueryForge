@@ -34,7 +34,6 @@ export class QueryBuilder {
     this._insertManyData = null;
   }
 
-  // todo add typescript definitions for npm consumers
 
   select(...cols) {
     if (cols.length === 1 && Array.isArray(cols[0])) {
