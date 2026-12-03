@@ -17,5 +17,8 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/Kashyap-P2010/QueryForge"
+  },
+  "engines": {
+    "node": ">=18.0.0"
   }
 }

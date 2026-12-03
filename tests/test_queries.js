@@ -36,19 +36,14 @@ test("whereIn array bindings", () => {
 });
 
 
-test("orderBy with direction", () => {
-  const q = query("users").select("id").orderBy("created_at", "DESC");
-  const res = q.toSQL();
-  assert.equal(res.sql, "SELECT id FROM users ORDER BY created_at DESC");
-  assert.deepEqual(res.params, []);
-  assert.throws(() => query("users").orderBy("id", "UP"), /Invalid ORDER BY/);
-});
+test("orderBy direction validation and pagination", () => {
+  const ordered = query("users").select("id").orderBy("created_at", "DESC").toSQL();
+  assert.equal(ordered.sql, "SELECT id FROM users ORDER BY created_at DESC");
+  assert.throws(() => query("users").orderBy("id", "SIDEWAYS"), /Invalid ORDER BY direction/);
 
-test("pagination limit and offset", () => {
-  const q = query("items").select("id").limit(10).offset(20);
-  const res = q.toSQL();
-  assert.equal(res.sql, "SELECT id FROM items LIMIT ? OFFSET ?");
-  assert.deepEqual(res.params, [10, 20]);
+  const paged = query("items").select("id").limit(10).offset(20).toSQL();
+  assert.equal(paged.sql, "SELECT id FROM items LIMIT ? OFFSET ?");
+  assert.deepEqual(paged.params, [10, 20]);
 });
 
 
@@ -173,4 +168,19 @@ test("schema table definition base descriptor", () => {
   const users = schema.table("users");
   assert.equal(users.name, "users");
   assert.ok(Array.isArray(users.columns));
+});
+
+
+test("query builder clone preserves filters and isolates nested clauses", () => {
+  const q1 = query("users").where("active", "=", 1);
+  const q2 = q1.clone().where("role", "=", "admin");
+  q2._wheres[0].value = 999;
+
+  assert.equal(q1.toSQL().sql, "SELECT * FROM users WHERE active = ?");
+  assert.deepEqual(q1.toSQL().params, [1]);
+  assert.equal(q2.toSQL().sql, "SELECT * FROM users WHERE active = ? AND role = ?");
+
+  const ins = query("users").insert({ name: "Alice" });
+  const insCopy = ins.clone();
+  assert.deepEqual(insCopy.toSQL(), { sql: "INSERT INTO users (name) VALUES (?)", params: ["Alice"] });
 });

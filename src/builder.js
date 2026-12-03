@@ -192,6 +192,43 @@ export class QueryBuilder {
   }
 
 
+  clone() {
+    const copy = new QueryBuilder(this._table, this._alias);
+    copy._fields = [];
+    for (const field of this._fields) {
+      copy._fields.push(field);
+    }
+    copy._wheres = [];
+    for (const whereItem of this._wheres) {
+      copy._wheres.push(Object.assign({}, whereItem));
+    }
+    copy._joins = [];
+    for (const joinItem of this._joins) {
+      copy._joins.push(Object.assign({}, joinItem));
+    }
+    copy._orders = [];
+    for (const orderItem of this._orders) {
+      copy._orders.push(Object.assign({}, orderItem));
+    }
+    copy._groups = [];
+    for (const groupCol of this._groups) {
+      copy._groups.push(groupCol);
+    }
+    copy._havings = [];
+    for (const havingItem of this._havings) {
+      copy._havings.push(Object.assign({}, havingItem));
+    }
+    copy._limit = this._limit;
+    copy._offset = this._offset;
+    copy._distinct = this._distinct;
+    copy._type = this._type;
+    copy._insertData = this._insertData ? { ...this._insertData } : null;
+    copy._updateData = this._updateData ? { ...this._updateData } : null;
+    copy._allowUnconstrained = this._allowUnconstrained;
+    return copy;
+  }
+
+
   _compileWhere(esc, nextParam, params, dialectName = "sqlite") {
     if (this._wheres.length === 0) return "";
     let whereStr = "";
