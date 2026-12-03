@@ -1,15 +1,22 @@
 export class TableDefinition {
-  constructor(name) {
+  constructor(name, columnDefs = {}) {
     this.name = name;
-    this.columns = [];
+    this.definitions = columnDefs;
+    this.columns = Object.keys(columnDefs);
+  }
+
+  column(colName, colType = "text") {
+    this.definitions[colName] = colType;
+    if (!this.columns.includes(colName)) this.columns.push(colName);
+    return this;
   }
 }
 
-// todo add column definitions and validation
+// todo FK references + index descriptors when schema builder matures
 
 
 export const schema = {
-  table(name) {
-    return new TableDefinition(name);
+  table(name, columnDefs) {
+    return new TableDefinition(name, columnDefs);
   }
 };

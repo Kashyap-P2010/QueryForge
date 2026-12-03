@@ -170,6 +170,19 @@ export class QueryBuilder {
     return this;
   }
 
+  // fixme seek pagination requires deterministic order column
+  seek(column, afterValue, limit, direction = "ASC") {
+    const dir = String(direction).toUpperCase();
+    if (!["ASC", "DESC"].includes(dir)) {
+      throw new Error(`[QueryForge] Invalid ORDER BY direction: '${direction}'`);
+    }
+    const op = dir === "DESC" ? "<" : ">";
+    this.where(column, op, afterValue);
+    this.orderBy(column, dir);
+    this.limit(limit);
+    return this;
+  }
+
 
   insert(data) {
     this._type = "INSERT";
@@ -193,7 +206,6 @@ export class QueryBuilder {
     return this;
   }
 
-  // fixme validate conflict target array in strict dialects
   onConflict(target) {
     this._conflictTarget = target;
     return this;
