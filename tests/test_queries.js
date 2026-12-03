@@ -231,3 +231,13 @@ test("seek keyset pagination, postgres dialect, and schema columns", () => {
   assert.deepEqual(users.columns, ["id", "email"]);
   assert.equal(users.definitions.email, "TEXT");
 });
+
+
+test("batch insertMany statement and empty input validation", () => {
+  const q = query("tags").insertMany([{ name: "sql" }, { name: "db" }]);
+  const res = q.toSQL();
+  assert.equal(res.sql, "INSERT INTO tags (name) VALUES (?), (?)");
+  assert.deepEqual(res.params, ["sql", "db"]);
+
+  assert.throws(() => query("tags").insertMany([]).toSQL(), /requires at least one record/);
+});

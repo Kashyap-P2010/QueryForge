@@ -31,6 +31,7 @@ export class QueryBuilder {
     this._havings = [];
     this._conflictTarget = null;
     this._conflictUpdate = null;
+    this._insertManyData = null;
   }
 
   // todo add transaction support wrapper in main entrypoint
@@ -170,7 +171,7 @@ export class QueryBuilder {
     return this;
   }
 
-  // fixme seek pagination requires deterministic order column
+  // todo benchmark seek cursor vs offset on large tables
   seek(column, afterValue, limit, direction = "ASC") {
     const dir = String(direction).toUpperCase();
     if (!["ASC", "DESC"].includes(dir)) {
@@ -187,6 +188,12 @@ export class QueryBuilder {
   insert(data) {
     this._type = "INSERT";
     this._insertData = data;
+    return this;
+  }
+
+  insertMany(records) {
+    this._type = "INSERT_MANY";
+    this._insertManyData = records;
     return this;
   }
 
@@ -233,6 +240,7 @@ export class QueryBuilder {
     copy._allowUnconstrained = this._allowUnconstrained;
     copy._conflictTarget = this._conflictTarget;
     copy._conflictUpdate = this._conflictUpdate ? { ...this._conflictUpdate } : null;
+    copy._insertManyData = this._insertManyData ? this._insertManyData.map(r => ({ ...r })) : null;
     return copy;
   }
 
@@ -314,6 +322,24 @@ export class QueryBuilder {
           throw new Error(`[QueryForge] ON CONFLICT DO UPDATE is not supported for dialect: ${dialectName}`);
         }
       }
+      return { sql, params };
+    }
+
+    if (this._type === "INSERT_MANY") {
+      if (!Array.isArray(this._insertManyData) || this._insertManyData.length === 0) {
+        throw new Error("[QueryForge] insertMany() requires at least one record");
+      }
+      const keys = Object.keys(this._insertManyData[0]);
+      const cols = keys.map(k => esc(k)).join(", ");
+      const rowStrings = [];
+      for (const row of this._insertManyData) {
+        const vals = [];
+        for (const k of keys) {
+          vals.push(nextParam(row[k]));
+        }
+        rowStrings.push(`(${vals.join(", ")})`);
+      }
+      const sql = `INSERT INTO ${esc(this._table)} (${cols}) VALUES ${rowStrings.join(", ")}`;
       return { sql, params };
     }
 
