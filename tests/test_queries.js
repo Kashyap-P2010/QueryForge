@@ -149,3 +149,20 @@ test("pattern matching with whereLike and whereILike", () => {
   assert.equal(ires.sql, "SELECT * FROM users WHERE LOWER(email) LIKE LOWER(?)");
   assert.deepEqual(ires.params, ["%@GMAIL.COM"]);
 });
+
+
+test("nested subquery in whereIn and mysql dialect", () => {
+  const sub = query("banned_users").select("id");
+  const q = query("posts").whereIn("author_id", sub);
+
+  const res = q.toSQL();
+  assert.equal(res.sql, "SELECT * FROM posts WHERE author_id IN (SELECT id FROM banned_users)");
+  assert.deepEqual(res.params, []);
+
+  const myRes = query("users").where("id", "=", 1).toSQL("mysql");
+  assert.equal(myRes.sql, "SELECT * FROM `users` WHERE `id` = ?");
+  assert.deepEqual(myRes.params, [1]);
+
+  const escapedMy = query("my`table").select("col`name").toSQL("mysql");
+  assert.equal(escapedMy.sql, "SELECT `col``name` FROM `my``table`");
+});
