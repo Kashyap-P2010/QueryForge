@@ -27,6 +27,8 @@ export class QueryBuilder {
     this._insertData = null;
     this._updateData = null;
     this._allowUnconstrained = false;
+    this._groups = [];
+    this._havings = [];
   }
 
   // fixme support nested subqueries inside whereIn predicates
@@ -129,6 +131,17 @@ export class QueryBuilder {
       throw new Error(`[QueryForge] Invalid ORDER BY direction: '${direction}'`);
     }
     this._orders.push({ column, direction: dir });
+    return this;
+  }
+
+  groupBy(...columns) {
+    this._groups.push(...columns);
+    return this;
+  }
+
+  having(column, op, value) {
+    const normOp = validateOp(op);
+    this._havings.push({ column, op: normOp, value });
     return this;
   }
 
@@ -249,6 +262,21 @@ export class QueryBuilder {
     }
 
     sql += this._compileWhere(esc, nextParam, params, dialectName);
+
+    if (this._groups.length > 0) {
+      sql += " GROUP BY " + this._groups.map(g => esc(g)).join(", ");
+    }
+
+    if (this._havings.length > 0) {
+      const hParts = [];
+      for (let i = 0; i < this._havings.length; i++) {
+        const h = this._havings[i];
+        const colExpr = esc(h.column);
+        const bound = nextParam(h.value);
+        hParts.push(`${colExpr} ${h.op} ${bound}`);
+      }
+      sql += " HAVING " + hParts.join(" AND ");
+    }
 
     if (this._orders.length > 0) {
       sql += " ORDER BY " + this._orders.map(o => `${esc(o.column)} ${o.direction}`).join(", ");

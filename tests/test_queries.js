@@ -116,3 +116,15 @@ test("sqlite dialect emission and wildcard", () => {
   assert.deepEqual(sqRes.params, [1]);
   assert.equal(query("items").select("items.*").toSQL("sqlite").sql, "SELECT items.* FROM items");
 });
+
+
+test("groupBy and having", () => {
+  const q = query("orders")
+    .select("user_id")
+    .groupBy("user_id")
+    .having("COUNT(id)", ">", 5);
+
+  const res = q.toSQL();
+  assert.equal(res.sql, "SELECT user_id FROM orders GROUP BY user_id HAVING COUNT(id) > ?");
+  assert.deepEqual(res.params, [5]);
+});
