@@ -107,3 +107,12 @@ test("delete statement with whereNull filter and unconstrained guards", () => {
   const allDel = query("users").delete().allowAll().toSQL();
   assert.equal(allDel.sql, "DELETE FROM users");
 });
+
+
+test("sqlite dialect emission and wildcard", () => {
+  const q = query("users").select("*").where("id", "=", 1);
+  const sqRes = q.toSQL("sqlite");
+  assert.equal(sqRes.sql, "SELECT * FROM users WHERE id = ?");
+  assert.deepEqual(sqRes.params, [1]);
+  assert.equal(query("items").select("items.*").toSQL("sqlite").sql, "SELECT items.* FROM items");
+});

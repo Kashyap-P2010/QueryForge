@@ -1,13 +1,13 @@
 import { query } from "./src/index.js";
 
 
-// todo add multi-dialect SQL examples
+// todo add mysql and postgres examples once dialects are implemented
 const { sql, params } = query("users")
   .select("id", "username", "email")
   .where("status", "=", "active")
   .orderBy("created_at", "DESC")
   .limit(10)
-  .toSQL();
+  .toSQL("sqlite");
 
-console.log("SQL:", sql);
+console.log("SQL (SQLite):", sql);
 console.log("Params:", params);
