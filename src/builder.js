@@ -29,9 +29,11 @@ export class QueryBuilder {
     this._allowUnconstrained = false;
     this._groups = [];
     this._havings = [];
+    this._conflictTarget = null;
+    this._conflictUpdate = null;
   }
 
-  // todo support postgres on-conflict upsert statements
+  // todo add transaction support wrapper in main entrypoint
 
   select(...cols) {
     if (cols.length === 1 && Array.isArray(cols[0])) {
@@ -191,6 +193,37 @@ export class QueryBuilder {
     return this;
   }
 
+  // fixme validate conflict target array in strict dialects
+  onConflict(target) {
+    this._conflictTarget = target;
+    return this;
+  }
+  doUpdate(data) {
+    this._conflictUpdate = data;
+    return this;
+  }
+
+
+  clone() {
+    const copy = new QueryBuilder(this._table, this._alias);
+    copy._fields = [...this._fields];
+    copy._wheres = this._wheres.map(w => ({ ...w }));
+    copy._joins = this._joins.map(j => ({ ...j }));
+    copy._orders = this._orders.map(o => ({ ...o }));
+    copy._groups = [...this._groups];
+    copy._havings = this._havings.map(h => ({ ...h }));
+    copy._limit = this._limit;
+    copy._offset = this._offset;
+    copy._distinct = this._distinct;
+    copy._type = this._type;
+    copy._insertData = this._insertData ? { ...this._insertData } : null;
+    copy._updateData = this._updateData ? { ...this._updateData } : null;
+    copy._allowUnconstrained = this._allowUnconstrained;
+    copy._conflictTarget = this._conflictTarget;
+    copy._conflictUpdate = this._conflictUpdate ? { ...this._conflictUpdate } : null;
+    return copy;
+  }
+
 
   _compileWhere(esc, nextParam, params, dialectName = "sqlite") {
     if (this._wheres.length === 0) return "";
@@ -257,7 +290,18 @@ export class QueryBuilder {
       const keys = Object.keys(this._insertData);
       const cols = keys.map(k => esc(k)).join(", ");
       const placeholders = keys.map(k => nextParam(this._insertData[k])).join(", ");
-      const sql = `INSERT INTO ${esc(this._table)} (${cols}) VALUES (${placeholders})`;
+      let sql = `INSERT INTO ${esc(this._table)} (${cols}) VALUES (${placeholders})`;
+
+      if (this._conflictTarget && this._conflictUpdate) {
+        const dName = dialectName.toLowerCase();
+        if (dName === "postgres" || dName === "sqlite") {
+          const upKeys = Object.keys(this._conflictUpdate);
+          const upClauses = upKeys.map(k => `${esc(k)} = ${nextParam(this._conflictUpdate[k])}`).join(", ");
+          sql += ` ON CONFLICT (${esc(this._conflictTarget)}) DO UPDATE SET ${upClauses}`;
+        } else {
+          throw new Error(`[QueryForge] ON CONFLICT DO UPDATE is not supported for dialect: ${dialectName}`);
+        }
+      }
       return { sql, params };
     }
 

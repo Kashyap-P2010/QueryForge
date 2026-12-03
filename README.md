@@ -12,8 +12,11 @@ I wanted something clean and simple that just builds SQL strings and collects pa
 - Sorting & pagination (`.orderBy()`, `.limit()`, `.offset()`)
 - Table joins (`.join()`, `.leftJoin()`, `.rightJoin()`)
 - Data mutations (`.insert()`, `.update()`, `.delete()`)
-- Dialect adapter abstraction (SQLite)
+- Multi-dialect support (SQLite `?` and MySQL backtick escaping)
 - Aggregations (`.groupBy()`, `.having()`)
+- Nested subqueries resolution
+- Schema descriptors (`schema.table()`)
+- Upsert ON CONFLICT handling (Postgres & SQLite)
 
 ## Quick Start
 

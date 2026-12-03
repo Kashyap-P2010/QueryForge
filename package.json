@@ -1,6 +1,6 @@
 {
   "name": "queryforge",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "lightweight chainable sql query builder with dialect adapters",
   "main": "src/index.js",
   "type": "module",
@@ -17,5 +17,8 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/Kashyap-P2010/QueryForge"
+  },
+  "engines": {
+    "node": ">=18.0.0"
   }
 }
