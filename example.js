@@ -6,7 +6,7 @@ const { sql, params } = query("users")
   .where("status", "=", "active")
   .orderBy("created_at", "DESC")
   .limit(10)
-  .toSQL("mysql");
+  .toSQL("postgres");
 
-console.log("SQL (MySQL):", sql);
+console.log("SQL (Postgres):", sql);
 console.log("Params:", params);

@@ -198,3 +198,36 @@ test("upsert onConflict doUpdate across sqlite/postgres and throws on mysql", ()
 
   assert.throws(() => q.toSQL("mysql"), /ON CONFLICT DO UPDATE is not supported/);
 });
+
+
+test("seek keyset pagination, postgres dialect, and schema columns", () => {
+  const q = query("events").seek("id", 100, 20, "ASC");
+  const res = q.toSQL();
+  assert.equal(res.sql, "SELECT * FROM events WHERE id > ? ORDER BY id ASC LIMIT ?");
+  assert.deepEqual(res.params, [100, 20]);
+
+  const pgRes = query("users").select("*").where("id", "=", 1).toSQL("postgres");
+  assert.equal(pgRes.sql, 'SELECT * FROM "users" WHERE "id" = $1');
+  assert.deepEqual(pgRes.params, [1]);
+
+  const pgEsc = query('odd"table').select('col"name').toSQL("postgres");
+  assert.equal(pgEsc.sql, 'SELECT "col""name" FROM "odd""table"');
+
+  const starRes = query("users").select("users.*").toSQL("postgres");
+  assert.equal(starRes.sql, 'SELECT "users".* FROM "users"');
+
+  const ilikePg = query("users").whereILike("email", "%@GMAIL.COM").toSQL("postgres");
+  assert.equal(ilikePg.sql, 'SELECT * FROM "users" WHERE "email" ILIKE $1');
+  assert.deepEqual(ilikePg.params, ["%@GMAIL.COM"]);
+
+  const upsertRes = query("users")
+    .insert({ id: 1, name: "Alice" })
+    .onConflict("id")
+    .doUpdate({ name: "Alice Updated" })
+    .toSQL("postgres");
+  assert.equal(upsertRes.sql, 'INSERT INTO "users" ("id", "name") VALUES ($1, $2) ON CONFLICT ("id") DO UPDATE SET "name" = $3');
+
+  const users = schema.table("users", { id: "INTEGER PRIMARY KEY" }).column("email", "TEXT");
+  assert.deepEqual(users.columns, ["id", "email"]);
+  assert.equal(users.definitions.email, "TEXT");
+});
