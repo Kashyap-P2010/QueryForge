@@ -34,7 +34,7 @@ export class QueryBuilder {
     this._insertManyData = null;
   }
 
-  // todo add transaction support wrapper in main entrypoint
+  // todo add typescript definitions for npm consumers
 
   select(...cols) {
     if (cols.length === 1 && Array.isArray(cols[0])) {
@@ -331,14 +331,10 @@ export class QueryBuilder {
       }
       const keys = Object.keys(this._insertManyData[0]);
       const cols = keys.map(k => esc(k)).join(", ");
-      const rowStrings = [];
-      for (const row of this._insertManyData) {
-        const vals = [];
-        for (const k of keys) {
-          vals.push(nextParam(row[k]));
-        }
-        rowStrings.push(`(${vals.join(", ")})`);
-      }
+      const rowStrings = this._insertManyData.map(row => {
+        const rowPlaceholders = keys.map(k => nextParam(row[k])).join(", ");
+        return `(${rowPlaceholders})`;
+      });
       const sql = `INSERT INTO ${esc(this._table)} (${cols}) VALUES ${rowStrings.join(", ")}`;
       return { sql, params };
     }
