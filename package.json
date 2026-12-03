@@ -12,5 +12,9 @@
     "sql",
     "query-builder"
   ],
-  "author": "Kashyap <pappukashyap2010@gmail.com>"
+  "author": "Kashyap <pappukashyap2010@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Kashyap-P2010/QueryForge"
+  }
 }

@@ -20,6 +20,10 @@ export class QueryBuilder {
     this._offset = null;
     this._distinct = false;
     this._joins = [];
+    this._type = "SELECT";
+    this._insertData = null;
+    this._updateData = null;
+    this._allowUnconstrained = false;
   }
 
   // todo integrate multi-dialect emission engine
@@ -125,7 +129,6 @@ export class QueryBuilder {
     return this;
   }
 
-  // fixme handle numeric zero properly when checking falsy bounds
   limit(count) {
     this._limit = count;
     return this;
@@ -133,6 +136,49 @@ export class QueryBuilder {
   offset(count) {
     this._offset = count;
     return this;
+  }
+
+
+  insert(data) {
+    this._type = "INSERT";
+    this._insertData = data;
+    return this;
+  }
+
+  update(data) {
+    this._type = "UPDATE";
+    this._updateData = data;
+    return this;
+  }
+
+  delete() {
+    this._type = "DELETE";
+    return this;
+  }
+
+  allowAll() {
+    this._allowUnconstrained = true;
+    return this;
+  }
+
+
+  _compileWhere(esc, nextParam, params) {
+    if (this._wheres.length === 0) return "";
+    let whereStr = "";
+    this._wheres.forEach((w, idx) => {
+      const prefix = idx === 0 ? "" : ` ${w.bool} `;
+      if (w.type === "in") {
+        const placeholders = w.values.map(val => nextParam(val)).join(", ");
+        whereStr += `${prefix}${esc(w.column)} IN (${placeholders})`;
+      } else if (w.type === "null") {
+        whereStr += `${prefix}${esc(w.column)} IS ${w.not ? "NOT NULL" : "NULL"}`;
+      } else if (w.type === "between") {
+        whereStr += `${prefix}${esc(w.column)} BETWEEN ${nextParam(w.min)} AND ${nextParam(w.max)}`;
+      } else {
+        whereStr += `${prefix}${esc(w.column)} ${w.op} ${nextParam(w.value)}`;
+      }
+    });
+    return " WHERE " + whereStr;
   }
 
 
@@ -146,6 +192,34 @@ export class QueryBuilder {
       return "?";
     };
     const esc = (id) => id;
+
+    if (this._type === "INSERT" && this._insertData) {
+      const keys = Object.keys(this._insertData);
+      const cols = keys.map(k => esc(k)).join(", ");
+      const placeholders = keys.map(k => nextParam(this._insertData[k])).join(", ");
+      const sql = `INSERT INTO ${esc(this._table)} (${cols}) VALUES (${placeholders})`;
+      return { sql, params };
+    }
+
+    if (this._type === "UPDATE" && this._updateData) {
+      if (this._wheres.length === 0 && !this._allowUnconstrained) {
+        throw new Error("[QueryForge] UPDATE/DELETE requires a WHERE clause unless .allowAll() is explicitly called");
+      }
+      const keys = Object.keys(this._updateData);
+      const setClauses = keys.map(k => `${esc(k)} = ${nextParam(this._updateData[k])}`).join(", ");
+      let sql = `UPDATE ${esc(this._table)} SET ${setClauses}`;
+      sql += this._compileWhere(esc, nextParam, params);
+      return { sql, params };
+    }
+
+    if (this._type === "DELETE") {
+      if (this._wheres.length === 0 && !this._allowUnconstrained) {
+        throw new Error("[QueryForge] UPDATE/DELETE requires a WHERE clause unless .allowAll() is explicitly called");
+      }
+      let sql = `DELETE FROM ${esc(this._table)}`;
+      sql += this._compileWhere(esc, nextParam, params);
+      return { sql, params };
+    }
 
     const cols = this._fields.length > 0 ? this._fields.map(f => esc(f)).join(", ") : "*";
     let tblStr = esc(this._table);
@@ -161,36 +235,18 @@ export class QueryBuilder {
       });
     }
 
-    if (this._wheres.length > 0) {
-      let whereStr = "";
-      this._wheres.forEach((w, idx) => {
-        const prefix = idx === 0 ? "" : ` ${w.bool} `;
-        if (w.type === "in") {
-          const placeholders = w.values.map(val => nextParam(val)).join(", ");
-          whereStr += `${prefix}${esc(w.column)} IN (${placeholders})`;
-        } else if (w.type === "null") {
-          whereStr += `${prefix}${esc(w.column)} IS ${w.not ? "NOT NULL" : "NULL"}`;
-        } else if (w.type === "between") {
-          whereStr += `${prefix}${esc(w.column)} BETWEEN ${nextParam(w.min)} AND ${nextParam(w.max)}`;
-        } else {
-          whereStr += `${prefix}${esc(w.column)} ${w.op} ${nextParam(w.value)}`;
-        }
-      });
-      sql += " WHERE " + whereStr;
-    }
+    sql += this._compileWhere(esc, nextParam, params);
 
     if (this._orders.length > 0) {
       sql += " ORDER BY " + this._orders.map(o => `${esc(o.column)} ${o.direction}`).join(", ");
     }
 
-    if (this._limit) {
-      const limVal = Number(this._limit);
-      sql += ` LIMIT ${nextParam(limVal)}`;
+    if (this._limit !== null) {
+      sql += ` LIMIT ${nextParam(this._limit)}`;
     }
 
-    if (this._offset) {
-      const offVal = Number(this._offset);
-      sql += ` OFFSET ${nextParam(offVal)}`;
+    if (this._offset !== null) {
+      sql += ` OFFSET ${nextParam(this._offset)}`;
     }
 
     return { sql, params };
