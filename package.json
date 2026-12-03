@@ -1,11 +1,12 @@
 {
   "name": "queryforge",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "lightweight chainable sql query builder with dialect adapters",
   "main": "src/index.js",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/test_queries.js"
+    "test": "node --test tests/test_queries.js",
+    "test:watch": "node --test --watch"
   },
   "license": "MIT",
   "keywords": [

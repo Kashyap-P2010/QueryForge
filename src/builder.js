@@ -102,6 +102,11 @@ export class QueryBuilder {
     return this;
   }
 
+  whereRaw(sql, ...params) {
+    this._wheres.push({ type: "raw", sql, params, bool: "AND" });
+    return this;
+  }
+
 
   join(table, first, op, second) {
     return this.innerJoin(table, first, op, second);
@@ -190,6 +195,9 @@ export class QueryBuilder {
         whereStr += `${prefix}${esc(w.column)} IS ${w.not ? "NOT NULL" : "NULL"}`;
       } else if (w.type === "between") {
         whereStr += `${prefix}${esc(w.column)} BETWEEN ${nextParam(w.min)} AND ${nextParam(w.max)}`;
+      } else if (w.type === "raw") {
+        whereStr += `${prefix}${w.sql}`;
+        if (w.params) params.push(...w.params);
       } else {
         whereStr += `${prefix}${esc(w.column)} ${w.op} ${nextParam(w.value)}`;
       }
@@ -268,13 +276,7 @@ export class QueryBuilder {
     }
 
     if (this._havings.length > 0) {
-      const hParts = [];
-      for (let i = 0; i < this._havings.length; i++) {
-        const h = this._havings[i];
-        const colExpr = esc(h.column);
-        const bound = nextParam(h.value);
-        hParts.push(`${colExpr} ${h.op} ${bound}`);
-      }
+      const hParts = this._havings.map(h => `${esc(h.column)} ${h.op} ${nextParam(h.value)}`);
       sql += " HAVING " + hParts.join(" AND ");
     }
 

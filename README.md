@@ -11,6 +11,9 @@ I wanted something clean and simple that just builds SQL strings and collects pa
 - Compound predicates (`.andWhere()`, `.orWhere()`, `.whereIn()`)
 - Sorting & pagination (`.orderBy()`, `.limit()`, `.offset()`)
 - Table joins (`.join()`, `.leftJoin()`, `.rightJoin()`)
+- Data mutations (`.insert()`, `.update()`, `.delete()`)
+- Dialect adapter abstraction (SQLite)
+- Aggregations (`.groupBy()`, `.having()`)
 
 ## Quick Start
 

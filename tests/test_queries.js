@@ -128,3 +128,11 @@ test("groupBy and having", () => {
   assert.equal(res.sql, "SELECT user_id FROM orders GROUP BY user_id HAVING COUNT(id) > ?");
   assert.deepEqual(res.params, [5]);
 });
+
+
+test("whereRaw expression with bindings", () => {
+  const q = query("items").whereRaw("price > ? AND stock > ?", 100, 0);
+  const res = q.toSQL();
+  assert.equal(res.sql, "SELECT * FROM items WHERE price > ? AND stock > ?");
+  assert.deepEqual(res.params, [100, 0]);
+});
