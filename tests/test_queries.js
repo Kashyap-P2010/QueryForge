@@ -3,18 +3,12 @@ import assert from "node:assert/strict";
 import { query, db } from "../src/index.js";
 
 
-test("basic select query with parameters", () => {
-  const q = query("users").select("id", "name").where("active", "=", 1);
-  const res = q.toSQL();
-  assert.equal(res.sql, "SELECT id, name FROM users WHERE active = ?");
-  assert.deepEqual(res.params, [1]);
-});
-
-test("select all default", () => {
-  const q = query("posts");
-  const res = q.toSQL();
-  assert.equal(res.sql, "SELECT * FROM posts");
-  assert.deepEqual(res.params, []);
+test("basic select query and operator validation", () => {
+  const { sql, params } = query("users").select("id", "name").where("active", "=", 1).toSQL();
+  assert.equal(sql, "SELECT id, name FROM users WHERE active = ?");
+  assert.deepEqual(params, [1]);
+  assert.equal(query("posts").toSQL().sql, "SELECT * FROM posts");
+  assert.throws(() => query("users").where("id", "INVALID_OP", 1), /Unsupported operator/);
 });
 
 
@@ -86,4 +80,51 @@ test("whereNull and whereBetween", () => {
   assert.equal(res.sql, "SELECT * FROM users WHERE deleted_at IS NULL AND age BETWEEN ? AND ?");
   assert.deepEqual(res.params, [18, 65]);
   assert.equal(query("users").whereNotNull("email").toSQL().sql, "SELECT * FROM users WHERE email IS NOT NULL");
+});
+
+
+test("insert statement with data object", () => {
+  const q = query("users").insert({ name: "Alice", email: "alice@example.com" });
+  const res = q.toSQL();
+  assert.equal(res.sql, "INSERT INTO users (name, email) VALUES (?, ?)");
+  assert.deepEqual(res.params, ["Alice", "alice@example.com"]);
+});
+
+test("update statement with whereIn filter", () => {
+  const q = query("users").whereIn("id", [1, 2]).update({ name: "Bob" });
+  const res = q.toSQL();
+  assert.equal(res.sql, "UPDATE users SET name = ? WHERE id IN (?, ?)");
+  assert.deepEqual(res.params, ["Bob", 1, 2]);
+});
+
+test("delete statement with whereNull filter and unconstrained guards", () => {
+  const q = query("users").whereNull("deleted_at").delete();
+  assert.equal(q.toSQL().sql, "DELETE FROM users WHERE deleted_at IS NULL");
+
+  assert.throws(() => query("users").delete().toSQL(), /requires a WHERE clause/);
+  assert.throws(() => query("users").update({ active: 0 }).toSQL(), /requires a WHERE clause/);
+
+  const allDel = query("users").delete().allowAll().toSQL();
+  assert.equal(allDel.sql, "DELETE FROM users");
+});
+
+
+test("sqlite dialect emission and wildcard", () => {
+  const q = query("users").select("*").where("id", "=", 1);
+  const sqRes = q.toSQL("sqlite");
+  assert.equal(sqRes.sql, "SELECT * FROM users WHERE id = ?");
+  assert.deepEqual(sqRes.params, [1]);
+  assert.equal(query("items").select("items.*").toSQL("sqlite").sql, "SELECT items.* FROM items");
+});
+
+
+test("groupBy and having", () => {
+  const q = query("orders")
+    .select("user_id")
+    .groupBy("user_id")
+    .having("COUNT(id)", ">", 5);
+
+  const res = q.toSQL();
+  assert.equal(res.sql, "SELECT user_id FROM orders GROUP BY user_id HAVING COUNT(id) > ?");
+  assert.deepEqual(res.params, [5]);
 });

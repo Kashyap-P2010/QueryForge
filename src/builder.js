@@ -1,3 +1,6 @@
+import { dialects } from "./dialects.js";
+
+
 const VALID_OPS = new Set(["=", "!=", "<>", "<", "<=", ">", ">=", "LIKE", "ILIKE", "IS", "IS NOT"]);
 
 function validateOp(op) {
@@ -20,9 +23,15 @@ export class QueryBuilder {
     this._offset = null;
     this._distinct = false;
     this._joins = [];
+    this._type = "SELECT";
+    this._insertData = null;
+    this._updateData = null;
+    this._allowUnconstrained = false;
+    this._groups = [];
+    this._havings = [];
   }
 
-  // todo integrate multi-dialect emission engine
+  // fixme support nested subqueries inside whereIn predicates
 
   select(...cols) {
     if (cols.length === 1 && Array.isArray(cols[0])) {
@@ -125,7 +134,17 @@ export class QueryBuilder {
     return this;
   }
 
-  // fixme handle numeric zero properly when checking falsy bounds
+  groupBy(...columns) {
+    this._groups.push(...columns);
+    return this;
+  }
+
+  having(column, op, value) {
+    const normOp = validateOp(op);
+    this._havings.push({ column, op: normOp, value });
+    return this;
+  }
+
   limit(count) {
     this._limit = count;
     return this;
@@ -136,16 +155,97 @@ export class QueryBuilder {
   }
 
 
-  toSQL() {
+  insert(data) {
+    this._type = "INSERT";
+    this._insertData = data;
+    return this;
+  }
+
+  update(data) {
+    this._type = "UPDATE";
+    this._updateData = data;
+    return this;
+  }
+
+  delete() {
+    this._type = "DELETE";
+    return this;
+  }
+
+  allowAll() {
+    this._allowUnconstrained = true;
+    return this;
+  }
+
+
+  _compileWhere(esc, nextParam, params, dialectName = "sqlite") {
+    if (this._wheres.length === 0) return "";
+    let whereStr = "";
+    this._wheres.forEach((w, idx) => {
+      const prefix = idx === 0 ? "" : ` ${w.bool} `;
+      if (w.type === "in") {
+        const placeholders = w.values.map(val => nextParam(val)).join(", ");
+        whereStr += `${prefix}${esc(w.column)} IN (${placeholders})`;
+      } else if (w.type === "null") {
+        whereStr += `${prefix}${esc(w.column)} IS ${w.not ? "NOT NULL" : "NULL"}`;
+      } else if (w.type === "between") {
+        whereStr += `${prefix}${esc(w.column)} BETWEEN ${nextParam(w.min)} AND ${nextParam(w.max)}`;
+      } else {
+        whereStr += `${prefix}${esc(w.column)} ${w.op} ${nextParam(w.value)}`;
+      }
+    });
+    return " WHERE " + whereStr;
+  }
+
+
+  toSQL(dialectName = "sqlite") {
     if (!this._table) {
       throw new Error("[QueryForge] Query target table must be specified before compilation");
     }
+    const d = (typeof dialects !== "undefined" && dialects[dialectName.toLowerCase()]) 
+      ? dialects[dialectName.toLowerCase()] 
+      : { escapeIdentifier: (s) => s, formatPlaceholder: () => "?" };
+
     const params = [];
+    let paramIndex = 1;
+
     const nextParam = (val) => {
       params.push(val);
+      if (typeof d.formatPlaceholder === "function") {
+        return d.formatPlaceholder(paramIndex++);
+      }
       return "?";
     };
-    const esc = (id) => id;
+
+    const esc = (id) => d.escapeIdentifier(id);
+
+    if (this._type === "INSERT" && this._insertData) {
+      const keys = Object.keys(this._insertData);
+      const cols = keys.map(k => esc(k)).join(", ");
+      const placeholders = keys.map(k => nextParam(this._insertData[k])).join(", ");
+      const sql = `INSERT INTO ${esc(this._table)} (${cols}) VALUES (${placeholders})`;
+      return { sql, params };
+    }
+
+    if (this._type === "UPDATE" && this._updateData) {
+      if (this._wheres.length === 0 && !this._allowUnconstrained) {
+        throw new Error("[QueryForge] UPDATE/DELETE requires a WHERE clause unless .allowAll() is explicitly called");
+      }
+      const keys = Object.keys(this._updateData);
+      const setClauses = keys.map(k => `${esc(k)} = ${nextParam(this._updateData[k])}`).join(", ");
+      let sql = `UPDATE ${esc(this._table)} SET ${setClauses}`;
+      sql += this._compileWhere(esc, nextParam, params, dialectName);
+      return { sql, params };
+    }
+
+    if (this._type === "DELETE") {
+      if (this._wheres.length === 0 && !this._allowUnconstrained) {
+        throw new Error("[QueryForge] UPDATE/DELETE requires a WHERE clause unless .allowAll() is explicitly called");
+      }
+      let sql = `DELETE FROM ${esc(this._table)}`;
+      sql += this._compileWhere(esc, nextParam, params, dialectName);
+      return { sql, params };
+    }
 
     const cols = this._fields.length > 0 ? this._fields.map(f => esc(f)).join(", ") : "*";
     let tblStr = esc(this._table);
@@ -161,36 +261,33 @@ export class QueryBuilder {
       });
     }
 
-    if (this._wheres.length > 0) {
-      let whereStr = "";
-      this._wheres.forEach((w, idx) => {
-        const prefix = idx === 0 ? "" : ` ${w.bool} `;
-        if (w.type === "in") {
-          const placeholders = w.values.map(val => nextParam(val)).join(", ");
-          whereStr += `${prefix}${esc(w.column)} IN (${placeholders})`;
-        } else if (w.type === "null") {
-          whereStr += `${prefix}${esc(w.column)} IS ${w.not ? "NOT NULL" : "NULL"}`;
-        } else if (w.type === "between") {
-          whereStr += `${prefix}${esc(w.column)} BETWEEN ${nextParam(w.min)} AND ${nextParam(w.max)}`;
-        } else {
-          whereStr += `${prefix}${esc(w.column)} ${w.op} ${nextParam(w.value)}`;
-        }
-      });
-      sql += " WHERE " + whereStr;
+    sql += this._compileWhere(esc, nextParam, params, dialectName);
+
+    if (this._groups.length > 0) {
+      sql += " GROUP BY " + this._groups.map(g => esc(g)).join(", ");
+    }
+
+    if (this._havings.length > 0) {
+      const hParts = [];
+      for (let i = 0; i < this._havings.length; i++) {
+        const h = this._havings[i];
+        const colExpr = esc(h.column);
+        const bound = nextParam(h.value);
+        hParts.push(`${colExpr} ${h.op} ${bound}`);
+      }
+      sql += " HAVING " + hParts.join(" AND ");
     }
 
     if (this._orders.length > 0) {
       sql += " ORDER BY " + this._orders.map(o => `${esc(o.column)} ${o.direction}`).join(", ");
     }
 
-    if (this._limit) {
-      const limVal = Number(this._limit);
-      sql += ` LIMIT ${nextParam(limVal)}`;
+    if (this._limit !== null) {
+      sql += ` LIMIT ${nextParam(this._limit)}`;
     }
 
-    if (this._offset) {
-      const offVal = Number(this._offset);
-      sql += ` OFFSET ${nextParam(offVal)}`;
+    if (this._offset !== null) {
+      sql += ` OFFSET ${nextParam(this._offset)}`;
     }
 
     return { sql, params };
