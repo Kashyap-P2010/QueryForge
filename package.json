@@ -1,6 +1,6 @@
 {
   "name": "queryforge",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "lightweight chainable sql query builder with dialect adapters",
   "main": "src/index.js",
   "type": "module",
