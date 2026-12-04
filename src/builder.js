@@ -288,6 +288,7 @@ export class QueryBuilder {
     if (!this._table) {
       throw new Error("[QueryForge] Query target table must be specified before compilation");
     }
+
     const d = (typeof dialects !== "undefined" && dialects[dialectName.toLowerCase()]) 
       ? dialects[dialectName.toLowerCase()] 
       : { escapeIdentifier: (s) => s, formatPlaceholder: () => "?" };

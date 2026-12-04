@@ -66,3 +66,5 @@ export const db: {
   from: (table: string, alias?: string | null) => QueryBuilder;
   transaction: (fn: (tx: TransactionContext) => void) => TransactionContext;
 };
+export const VERSION: string;
+

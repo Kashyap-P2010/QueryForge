@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { query, db } from "../src/index.js";
+import { query, db, QueryBuilder } from "../src/index.js";
 import { schema } from "../src/schema.js";
 import { Dialect } from "../src/dialects.js";
 
@@ -259,4 +259,17 @@ test("typescript typings existence assertion", async () => {
   const content = await fs.promises.readFile(new URL("../src/index.d.ts", import.meta.url), "utf8");
   assert.ok(content.includes("export class QueryBuilder"));
   assert.ok(content.includes("select(cols: string[]): this;"));
+});
+
+
+test("table alias shorthand and empty table validation", async () => {
+  const q = query("users AS u").select("u.id").where("u.active", "=", 1);
+  const res = q.toSQL("sqlite");
+  assert.equal(res.sql, "SELECT u.id FROM users AS u WHERE u.active = ?");
+  assert.deepEqual(res.params, [1]);
+
+  const idx = await import("../src/index.js");
+  assert.equal(idx.VERSION, "0.5.0");
+
+  assert.throws(() => new QueryBuilder().toSQL(), /Query target table must be specified before compilation/);
 });

@@ -42,3 +42,7 @@ export const db = {
     return tx;
   }
 };
+
+// intentionally pure SQL compiler (bring your own sqlite/pg pool driver)
+export const VERSION = "0.5.0";
+
