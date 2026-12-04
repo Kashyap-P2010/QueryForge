@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { query, db } from "../src/index.js";
+import { query, db, QueryBuilder } from "../src/index.js";
 import { schema } from "../src/schema.js";
+import { Dialect } from "../src/dialects.js";
 
 
 test("basic select query and operator validation", () => {
@@ -186,16 +187,11 @@ test("query builder clone preserves filters and isolates nested clauses", () => 
 });
 
 
-test("upsert onConflict doUpdate across sqlite/postgres and throws on mysql", () => {
-  const q = query("users")
-    .insert({ id: 1, name: "Alice" })
-    .onConflict("id")
-    .doUpdate({ name: "Alice Updated" });
-
+test("upsert onConflict doUpdate throws on unsupported dialect", () => {
+  const q = query("users").insert({ id: 1, name: "Alice" }).onConflict("id").doUpdate({ name: "Bob" });
   const sqRes = q.toSQL("sqlite");
   assert.equal(sqRes.sql, "INSERT INTO users (id, name) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET name = ?");
-  assert.deepEqual(sqRes.params, [1, "Alice", "Alice Updated"]);
-
+  assert.deepEqual(sqRes.params, [1, "Alice", "Bob"]);
   assert.throws(() => q.toSQL("mysql"), /ON CONFLICT DO UPDATE is not supported/);
 });
 
@@ -240,4 +236,40 @@ test("batch insertMany statement and empty input validation", () => {
   assert.deepEqual(res.params, ["sql", "db"]);
 
   assert.throws(() => query("tags").insertMany([]).toSQL(), /requires at least one record/);
+});
+
+
+test("transaction context compilation and runtime validation", () => {
+  const tx = db.transaction((t) => {
+    t.add(query("users").insert({ name: "A" }));
+    t.add(query("logs").insert({ msg: "B" }));
+  });
+
+  const res = tx.toSQL("sqlite");
+  assert.equal(res.sql, "BEGIN TRANSACTION; INSERT INTO users (name) VALUES (?); INSERT INTO logs (msg) VALUES (?); COMMIT;");
+  assert.deepEqual(res.params, ["A", "B"]);
+
+  assert.throws(() => new Dialect("oracle"), /Unsupported dialect/);
+  assert.throws(() => schema.table(""), /Table name must be a non-empty string/);
+});
+
+
+test("typescript typings existence assertion", async () => {
+  const fs = await import("fs");
+  const content = await fs.promises.readFile(new URL("../src/index.d.ts", import.meta.url), "utf8");
+  assert.ok(content.includes("export class QueryBuilder"));
+  assert.ok(content.includes("select(cols: string[]): this;"));
+});
+
+
+test("table alias shorthand and empty table validation", async () => {
+  const q = query("users AS u").select("u.id").where("u.active", "=", 1);
+  const res = q.toSQL("sqlite");
+  assert.equal(res.sql, "SELECT u.id FROM users AS u WHERE u.active = ?");
+  assert.deepEqual(res.params, [1]);
+
+  const idx = await import("../src/index.js");
+  assert.equal(idx.VERSION, "0.5.0");
+
+  assert.throws(() => new QueryBuilder().toSQL(), /Query target table must be specified before compilation/);
 });

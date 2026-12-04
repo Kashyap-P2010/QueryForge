@@ -1,5 +1,8 @@
 export class Dialect {
   constructor(name) {
+    if (!["sqlite", "postgres", "mysql"].includes(name)) {
+      throw new Error(`[QueryForge] Unsupported dialect: '${name}'`);
+    }
     this.name = name;
   }
 
@@ -21,9 +24,11 @@ export class Dialect {
   }
 }
 
+// sqlite keeps plain table/col names unquoted unless escaped explicitly
+
 
 export const dialects = {
   sqlite: new Dialect("sqlite"),
-  mysql: new Dialect("mysql"),
-  postgres: new Dialect("postgres")
+  postgres: new Dialect("postgres"),
+  mysql: new Dialect("mysql")
 };

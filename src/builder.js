@@ -34,7 +34,6 @@ export class QueryBuilder {
     this._insertManyData = null;
   }
 
-  // todo add transaction support wrapper in main entrypoint
 
   select(...cols) {
     if (cols.length === 1 && Array.isArray(cols[0])) {
@@ -289,6 +288,7 @@ export class QueryBuilder {
     if (!this._table) {
       throw new Error("[QueryForge] Query target table must be specified before compilation");
     }
+
     const d = (typeof dialects !== "undefined" && dialects[dialectName.toLowerCase()]) 
       ? dialects[dialectName.toLowerCase()] 
       : { escapeIdentifier: (s) => s, formatPlaceholder: () => "?" };
@@ -331,14 +331,10 @@ export class QueryBuilder {
       }
       const keys = Object.keys(this._insertManyData[0]);
       const cols = keys.map(k => esc(k)).join(", ");
-      const rowStrings = [];
-      for (const row of this._insertManyData) {
-        const vals = [];
-        for (const k of keys) {
-          vals.push(nextParam(row[k]));
-        }
-        rowStrings.push(`(${vals.join(", ")})`);
-      }
+      const rowStrings = this._insertManyData.map(row => {
+        const rowPlaceholders = keys.map(k => nextParam(row[k])).join(", ");
+        return `(${rowPlaceholders})`;
+      });
       const sql = `INSERT INTO ${esc(this._table)} (${cols}) VALUES ${rowStrings.join(", ")}`;
       return { sql, params };
     }
